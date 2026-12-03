@@ -12,7 +12,7 @@ public class GameUI : MonoBehaviour
 {
     public const string GameTitle = "Epic Group 6 game";
 
-    private enum GameState { Menu, Playing, Paused, Won }
+    private enum GameState { Menu, Playing, Paused, Lost }
 
     public static GameUI Instance { get; private set; }
 
@@ -38,14 +38,15 @@ public class GameUI : MonoBehaviour
     private GameObject menuPanel;
     private GameObject controlsPanel;
     private GameObject pausePanel;
-    private GameObject winPanel;
+    private GameObject endPanel;
     private GameObject hudRoot;
     private GameObject returnPanelAfterControls;
 
     private TMP_Text scoreText;
+    private TMP_Text livesText;
     private TMP_Text timeText;
-    private TMP_Text objectiveText;
-    private TMP_Text winStatsText;
+    private TMP_Text endTitleText;
+    private TMP_Text endStatsText;
     private GameObject promptRoot;
     private TMP_Text promptText;
     private CanvasGroup toastGroup;
@@ -140,7 +141,7 @@ public class GameUI : MonoBehaviour
             case GameState.Paused:
                 if (kb.escapeKey.wasPressedThisFrame) Resume();
                 break;
-            case GameState.Won:
+            case GameState.Lost:
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) PlayAgain();
                 break;
         }
@@ -156,14 +157,10 @@ public class GameUI : MonoBehaviour
 
     // ---------- Public API used by gameplay scripts ----------
 
-    public void SetScore(int score, int winScore)
+    public void SetScore(int score, int lives)
     {
-        scoreText.text = $"<size=60%><color=#AAB4C8>SCORE</color></size>\n<b>{score}</b><size=60%> / {winScore}</size>";
-    }
-
-    public void SetObjective(string text)
-    {
-        objectiveText.text = text;
+        scoreText.text = $"<size=60%><color=#AAB4C8>SCORE</color></size>\n<b>{score}</b>";
+        livesText.text = $"<color=#AAB4C8>LIVES</color>  <b>{lives}</b>";
     }
 
     public void ShowPrompt(string text)
@@ -188,14 +185,20 @@ public class GameUI : MonoBehaviour
         toastRoutine = StartCoroutine(ToastRoutine());
     }
 
-    public void ShowWin(int score)
+    public void ShowGameOver(int score)
     {
-        state = GameState.Won;
+        ShowEndScreen(GameState.Lost, "GAME OVER", score);
+    }
+
+    private void ShowEndScreen(GameState endState, string title, int score)
+    {
+        state = endState;
         Time.timeScale = 0f;
         SetCursorLocked(false);
         HidePrompt();
-        winStatsText.text = $"Score: <b>{score}</b>\nTime: <b>{FormatTime(elapsedTime)}</b>";
-        ShowOnly(winPanel);
+        endTitleText.text = title;
+        endStatsText.text = $"Score: <b>{score}</b>\nTime: <b>{FormatTime(elapsedTime)}</b>";
+        ShowOnly(endPanel);
         hudRoot.SetActive(true);
     }
 
@@ -280,7 +283,7 @@ public class GameUI : MonoBehaviour
         menuPanel.SetActive(panel == menuPanel);
         controlsPanel.SetActive(panel == controlsPanel);
         pausePanel.SetActive(panel == pausePanel);
-        winPanel.SetActive(panel == winPanel);
+        endPanel.SetActive(panel == endPanel);
 
         // Prevent Space/Enter from re-triggering the last clicked button.
         if (EventSystem.current != null)
@@ -366,7 +369,7 @@ public class GameUI : MonoBehaviour
         BuildMenu();
         BuildControls();
         BuildPause();
-        BuildWin();
+        BuildEndScreen();
     }
 
     private void BuildHud()
@@ -376,25 +379,14 @@ public class GameUI : MonoBehaviour
 
         // Score + timer, top right
         GameObject scoreBox = CreatePanel("ScoreBox", hudRoot.transform, HudColor);
-        Place(scoreBox, new Vector2(1f, 1f), new Vector2(-30f, -30f), new Vector2(220f, 150f));
+        Place(scoreBox, new Vector2(1f, 1f), new Vector2(-30f, -30f), new Vector2(220f, 190f));
         AddAccentBar(scoreBox, AccentColor);
         scoreText = CreateText(scoreBox.transform, "", 56, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
-        Place(scoreText.gameObject, new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(200f, 100f));
+        Place(scoreText.gameObject, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(200f, 95f));
+        livesText = CreateText(scoreBox.transform, "", 26, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
+        Place(livesText.gameObject, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(200f, 32f));
         timeText = CreateText(scoreBox.transform, "00:00", 26, FontStyles.Normal, new Color(0.75f, 0.8f, 0.9f), TextAlignmentOptions.Center);
         Place(timeText.gameObject, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(200f, 34f));
-
-        // Current objective, top center
-        GameObject objectiveBox = CreatePanel("ObjectiveBox", hudRoot.transform, HudColor);
-        Place(objectiveBox, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(900f, 120f));
-        AddAccentBar(objectiveBox, InfoColor);
-        TMP_Text label = CreateText(objectiveBox.transform, "CURRENT TASK", 22, FontStyles.Bold, InfoColor, TextAlignmentOptions.Center);
-        label.characterSpacing = 8f;
-        Place(label.gameObject, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(860f, 30f));
-        objectiveText = CreateText(objectiveBox.transform, "", 34, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-        objectiveText.enableAutoSizing = true;
-        objectiveText.fontSizeMin = 20f;
-        objectiveText.fontSizeMax = 34f;
-        Place(objectiveText.gameObject, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(860f, 70f));
 
         // Crosshair
         GameObject crosshair = CreatePanel("Crosshair", hudRoot.transform, new Color(1f, 1f, 1f, 0.8f));
@@ -435,11 +427,11 @@ public class GameUI : MonoBehaviour
         AddAccentBar(card, AccentColor);
         TMP_Text howTo = CreateText(card.transform,
             "<b><color=#FFC233>HOW TO PLAY</color></b>\n" +
-            "1. Walk to the <b>Home Base</b> and press <b>SPACE</b> to get a route.\n" +
-            "2. The route tells you two stalls, e.g. <i>\"From the red to the blue\"</i>.\n" +
-            "3. Visit the <b>first</b> stall, then the <b>second</b> one, and press <b>SPACE</b> at each.\n" +
-            "<color=#66F280>Completed route: +1 point</color>   <color=#FF6666>Wrong stall: -1 point</color>\n" +
-            "Reach <b>10 points</b> to win!",
+            "1. <b>Home Base</b> + <b>SPACE</b> starts a route.\n" +
+            "2. Visit the flashing stalls in order; press <b>SPACE</b> at each.\n" +
+            "<color=#66F280>Completed route: +1-10 points based on speed.</color>\n" +
+            "<color=#FF6666>Wrong stall: lose a life; route is canceled.</color>\n" +
+            "Return to the Home Base for a new route. 3 lives total.",
             30, FontStyles.Normal, Color.white, TextAlignmentOptions.Left);
         howTo.lineSpacing = 12f;
         Place(howTo.gameObject, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1020f, 260f));
@@ -495,22 +487,22 @@ public class GameUI : MonoBehaviour
         CreateButton(pausePanel.transform, "MAIN MENU", new Vector2(0f, -170f), new Vector2(420f, 95f), DangerButton, QuitToMenu);
     }
 
-    private void BuildWin()
+    private void BuildEndScreen()
     {
-        winPanel = CreatePanel("Win", transform, PanelColor);
-        Stretch(winPanel);
+        endPanel = CreatePanel("End", transform, PanelColor);
+        Stretch(endPanel);
 
-        TMP_Text title = CreateText(winPanel.transform, "YOU WON!", 140, FontStyles.Bold, AccentColor, TextAlignmentOptions.Center);
-        title.outlineWidth = 0.15f;
-        title.outlineColor = new Color32(0, 0, 0, 255);
-        Place(title.gameObject, new Vector2(0.5f, 0.5f), new Vector2(0f, 250f), new Vector2(1400f, 180f));
+        endTitleText = CreateText(endPanel.transform, "GAME OVER", 140, FontStyles.Bold, AccentColor, TextAlignmentOptions.Center);
+        endTitleText.outlineWidth = 0.15f;
+        endTitleText.outlineColor = new Color32(0, 0, 0, 255);
+        Place(endTitleText.gameObject, new Vector2(0.5f, 0.5f), new Vector2(0f, 250f), new Vector2(1400f, 180f));
 
-        winStatsText = CreateText(winPanel.transform, "", 48, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
-        winStatsText.lineSpacing = 20f;
-        Place(winStatsText.gameObject, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(1000f, 160f));
+        endStatsText = CreateText(endPanel.transform, "", 48, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
+        endStatsText.lineSpacing = 20f;
+        Place(endStatsText.gameObject, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(1000f, 160f));
 
-        CreateButton(winPanel.transform, "PLAY AGAIN", new Vector2(-230f, -150f), new Vector2(400f, 100f), PrimaryButton, PlayAgain);
-        CreateButton(winPanel.transform, "QUIT", new Vector2(230f, -150f), new Vector2(400f, 100f), DangerButton, QuitGame);
+        CreateButton(endPanel.transform, "PLAY AGAIN", new Vector2(-230f, -150f), new Vector2(400f, 100f), PrimaryButton, PlayAgain);
+        CreateButton(endPanel.transform, "QUIT", new Vector2(230f, -150f), new Vector2(400f, 100f), DangerButton, QuitGame);
     }
 
     // ---------- UI helpers ----------

@@ -1,13 +1,7 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-
-[System.Serializable]
-public class StallHintSet
-{
-    public string stallName;
-    public string[] hints = { "Hint 1", "Hint 2", "Hint 3" };
-}
 
 public class ObjectiveManager : MonoBehaviour
 {
@@ -15,66 +9,45 @@ public class ObjectiveManager : MonoBehaviour
 
     public string currentTarget;
     public int score = 0;
-    public int winScore = 10;
 
     public TMP_Text objectiveText;
-    private string destinationHint;
+    [SerializeField] private Material[] roofCycleMaterials;
+    [SerializeField] private Material whiteRoofMaterial;
+
     private string destinationTarget;
     private bool routeActive;
     private bool firstStallVisited;
+    private bool colorCyclesStarted;
+    private int lives = StartingLives;
+    private float currentRouteFlashDuration = InitialRouteFlashDuration;
+    private MarketStall[] stalls;
 
-    private static readonly StallHintSet[] stallHints =
+    private const float RouteFlashDelay = 2f;
+    private const float InitialRouteFlashDuration = 3f;
+    private const float MinimumRouteFlashDuration = 0.35f;
+    private const float InitialColorInterval = 10f;
+    private const float MinimumColorInterval = 0.35f;
+    private const float ColorIntervalMultiplier = 0.9f;
+    private const float FastRouteSeconds = 10f;
+    private const float SlowRouteSeconds = 60f;
+    private const int MinimumRoutePoints = 1;
+    private const int MaximumRoutePoints = 10;
+    private const int StartingLives = 3;
+
+    private float routeStartTime;
+
+    private static readonly string[] stallNames =
     {
-        new StallHintSet
-        {
-            stallName = "koju1",
-            hints = new[] { "red" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju2",
-            hints = new[] { "green" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju3",
-            hints = new[] { "purple" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju4",
-            hints = new[] { "blue" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju5",
-            hints = new[] { "yellow" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju6",
-            hints = new[] { "white" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju7",
-            hints = new[] { "pink" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju8",
-            hints = new[] { "orange" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju9",
-            hints = new[] { "black" }
-        },
-        new StallHintSet
-        {
-            stallName = "koju10",
-            hints = new[] { "grey" }
-        }
+        "koju1",
+        "koju2",
+        "koju3",
+        "koju4",
+        "koju5",
+        "koju6",
+        "koju7",
+        "koju8",
+        "koju9",
+        "koju10"
     };
     private readonly List<string> messageHistory = new List<string>();
     private const int MaxVisibleMessages = 5;
@@ -88,7 +61,14 @@ public class ObjectiveManager : MonoBehaviour
     {
         currentTarget = "";
         objectiveText.text = "";
-        UpdateUI("Walk to the Home Base and press SPACE to get your first route.");
+        stalls = FindObjectsByType<MarketStall>();
+
+        if (roofCycleMaterials == null || roofCycleMaterials.Length < 2 || whiteRoofMaterial == null)
+        {
+            Debug.LogError("Assign at least two stall color materials and a white highlight material to ObjectiveManager.", this);
+        }
+
+        UpdateUI();
     }
 
     public void AloitaReitti()
@@ -100,48 +80,79 @@ public class ObjectiveManager : MonoBehaviour
             return;
         }
 
-        if (stallHints == null || stallHints.Length < 2)
+        if (stallNames.Length < 2)
         {
             Debug.LogError("A route requires at least two stalls.");
             return;
         }
 
-        int firstIndex = Random.Range(0, stallHints.Length);
-        int destinationIndex = Random.Range(0, stallHints.Length - 1);
+        int firstIndex = Random.Range(0, stallNames.Length);
+        int destinationIndex = Random.Range(0, stallNames.Length - 1);
         if (destinationIndex >= firstIndex)
         {
             destinationIndex++;
         }
 
-        StallHintSet firstStall = stallHints[firstIndex];
-        StallHintSet destinationStall = stallHints[destinationIndex];
-        currentTarget = firstStall.stallName;
-        destinationTarget = destinationStall.stallName;
-        string firstHint = ArvoVihje(firstStall);
-        destinationHint = ArvoVihje(destinationStall);
+        string firstStall = stallNames[firstIndex];
+        string destinationStall = stallNames[destinationIndex];
+        currentTarget = firstStall;
+        destinationTarget = destinationStall;
         firstStallVisited = false;
         routeActive = true;
+        routeStartTime = Time.time;
 
-        ShowMessage("From the " + firstHint + " to the " + destinationHint);
-        UpdateUI("From the <color=#FFC233>" + firstHint + "</color> to the <color=#FFC233>" + destinationHint + "</color>");
-        Toast("New route!", GameUI.InfoColor);
+        if (HasRoofMaterials())
+        {
+            if (!colorCyclesStarted)
+            {
+                colorCyclesStarted = true;
+                foreach (MarketStall stall in stalls)
+                {
+                    StartCoroutine(CycleStallColors(stall));
+                }
+            }
+
+            float flashDuration = currentRouteFlashDuration;
+            currentRouteFlashDuration = Mathf.Max(
+                MinimumRouteFlashDuration,
+                currentRouteFlashDuration * ColorIntervalMultiplier);
+            StartCoroutine(FlashRouteStalls(firstStall, destinationStall, flashDuration));
+        }
+
+        ShowMessage("Follow the flashing stalls in order.");
+        UpdateUI();
+        Toast("Get ready! Watch the stalls.", GameUI.InfoColor);
     }
 
     public void YritaValitaKoju(string stallName)
     {
         if (!routeActive)
         {
-            ShowMessage("Get a new hint from the Home Base.");
-            Toast("Get a route from the Home Base first!", GameUI.InfoColor);
+            ShowMessage("Flash the stall order at the Home Base first.");
+            Toast("Flash the stall order at the Home Base first!", GameUI.InfoColor);
             return;
         }
 
         if (stallName != currentTarget)
         {
-            score = Mathf.Max(0, score - 1);
-            ShowMessage("Wrong stall!");
-            UpdateUI(null);
-            Toast("Wrong stall!  -1", GameUI.BadColor);
+            lives--;
+            routeActive = false;
+            currentTarget = "";
+            destinationTarget = "";
+            firstStallVisited = false;
+            ShowMessage("Wrong stall! Return to the Home Base for a new route.");
+            UpdateUI();
+
+            if (lives == 0)
+            {
+                ShowMessage("No lives left. Game over.");
+                if (GameUI.Instance != null) GameUI.Instance.ShowGameOver(score);
+                return;
+            }
+
+            Toast(
+                "Wrong stall! Lives remaining: " + lives + "/" + StartingLives + ". Return to the Home Base.",
+                GameUI.BadColor);
             return;
         }
 
@@ -149,35 +160,31 @@ public class ObjectiveManager : MonoBehaviour
         {
             firstStallVisited = true;
             currentTarget = destinationTarget;
-            ShowMessage("Yes, go on...");
-            UpdateUI("Now go to the <color=#FFC233>" + destinationHint + "</color>");
+            ShowMessage("First stall reached. Continue to the second stall.");
+            UpdateUI();
             Toast("Correct! Keep going...", GameUI.GoodColor);
             return;
         }
 
-        score++;
+        float routeDuration = Time.time - routeStartTime;
+        float completionProgress = Mathf.InverseLerp(FastRouteSeconds, SlowRouteSeconds, routeDuration);
+        int routePoints = Mathf.RoundToInt(
+            Mathf.Lerp(MaximumRoutePoints, MinimumRoutePoints, completionProgress));
+        score += routePoints;
         routeActive = false;
         currentTarget = "";
+        destinationTarget = "";
+        firstStallVisited = false;
 
-        if (score >= winScore)
-        {
-            ShowMessage("YOU WON!");
-            UpdateUI("You won!");
-            if (GameUI.Instance != null) GameUI.Instance.ShowWin(score);
-            return;
-        }
-
-        ShowMessage("Route complete! Return to the Home Base.");
-        UpdateUI("Return to the Home Base for a new route.");
-        Toast("Route complete!  +1", GameUI.GoodColor);
+        ShowMessage("Route complete! +" + routePoints + " points. Return to the Home Base.");
+        UpdateUI();
+        Toast("Route complete!  +" + routePoints + " points", GameUI.GoodColor);
     }
 
-    // Passing null keeps the current objective text and only refreshes the score.
-    private void UpdateUI(string objective)
+    private void UpdateUI()
     {
         if (GameUI.Instance == null) return;
-        GameUI.Instance.SetScore(score, winScore);
-        if (objective != null) GameUI.Instance.SetObjective(objective);
+        GameUI.Instance.SetScore(score, lives);
     }
 
     private static void Toast(string message, Color color)
@@ -185,15 +192,66 @@ public class ObjectiveManager : MonoBehaviour
         if (GameUI.Instance != null) GameUI.Instance.ShowToast(message, color);
     }
 
-    private string ArvoVihje(StallHintSet stall)
+    private bool HasRoofMaterials()
     {
-        if (stall == null || stall.hints == null || stall.hints.Length == 0)
+        return roofCycleMaterials != null &&
+            roofCycleMaterials.Length > 1 &&
+            whiteRoofMaterial != null;
+    }
+
+    private IEnumerator CycleStallColors(MarketStall stall)
+    {
+        float interval = InitialColorInterval;
+        float intervalMultiplier = Random.Range(0.98f, 0.99f);
+        int colorIndex = Random.Range(0, roofCycleMaterials.Length);
+        stall.SetCycleMaterial(roofCycleMaterials[colorIndex]);
+
+        while (true)
         {
-            Debug.LogError("A stall is missing a hint.");
-            return "unknown stall";
+            yield return new WaitForSeconds(interval);
+            colorIndex = RandomColorIndexExcept(colorIndex);
+            stall.SetCycleMaterial(roofCycleMaterials[colorIndex]);
+            interval = Mathf.Max(MinimumColorInterval, interval * intervalMultiplier);
+        }
+    }
+
+    private int RandomColorIndexExcept(int previousIndex)
+    {
+        int nextIndex = Random.Range(0, roofCycleMaterials.Length - 1);
+        return nextIndex >= previousIndex ? nextIndex + 1 : nextIndex;
+    }
+
+    private IEnumerator FlashRouteStalls(string firstStallName, string destinationStallName, float flashDuration)
+    {
+        yield return new WaitForSeconds(RouteFlashDelay);
+        Toast("Flashing now! Look at the stalls!", GameUI.InfoColor);
+        yield return StartCoroutine(FlashStall(firstStallName, flashDuration));
+        yield return StartCoroutine(FlashStall(destinationStallName, flashDuration));
+    }
+
+    private IEnumerator FlashStall(string stallName, float flashDuration)
+    {
+        MarketStall stall = FindStall(stallName);
+        if (stall == null)
+        {
+            Debug.LogError("Could not find the market stall named " + stallName + ".", this);
+            yield break;
         }
 
-        return stall.hints[Random.Range(0, stall.hints.Length)];
+        yield return StartCoroutine(stall.FlashWhite(whiteRoofMaterial, flashDuration));
+    }
+
+    private MarketStall FindStall(string stallName)
+    {
+        foreach (MarketStall stall in stalls)
+        {
+            if (stall.stallName == stallName)
+            {
+                return stall;
+            }
+        }
+
+        return null;
     }
 
     private void ShowMessage(string message)
