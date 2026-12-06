@@ -2696,6 +2696,37 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 46c53497e3001f54a99bbdccd3d1a96f, type: 3}
+--- !u!1 &494507043
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 494507044}
+  m_Layer: 0
+  m_Name: StallLookTarget
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &494507044
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 494507043}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 2, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &507461919
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3834,6 +3865,8 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 83861c891c76d764db86c1c1e2c41366, type: 2}
   - {fileID: 2100000, guid: 03ad45e9a1aaa1046b0269c65d6ad388, type: 2}
   whiteRoofMaterial: {fileID: 2100000, guid: a4e66eabbc8e4794f963860aeb1db09c, type: 2}
+  player: {fileID: 1227292301}
+  stallLookTarget: {fileID: 494507044}
 --- !u!1001 &715960064
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6168,6 +6201,7 @@ MonoBehaviour:
   mouseSensitivity: 1
   minCameraPitch: -89
   maxCameraPitch: 89
+  autoTurnDuration: 0.8
 --- !u!136 &1227292303
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -9996,3 +10030,4 @@ SceneRoots:
   - {fileID: 214203156}
   - {fileID: 588217336}
   - {fileID: 1897597712}
+  - {fileID: 494507044}

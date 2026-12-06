@@ -14,6 +14,9 @@ public class ObjectiveManager : MonoBehaviour
     [SerializeField] private Material[] roofCycleMaterials;
     [SerializeField] private Material whiteRoofMaterial;
 
+    [Header("Automatic camera rotation")]
+    [SerializeField] private Player player;
+    [SerializeField] private Transform stallLookTarget;
     private string destinationTarget;
     private bool routeActive;
     private bool firstStallVisited;
@@ -100,6 +103,12 @@ public class ObjectiveManager : MonoBehaviour
         firstStallVisited = false;
         routeActive = true;
         routeStartTime = Time.time;
+
+        // Turn the player towards the stalls before flashing
+        if (player != null && stallLookTarget != null)
+        {
+            player.LookTowardsStalls(stallLookTarget);
+        }
 
         if (HasRoofMaterials())
         {

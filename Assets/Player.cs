@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System.Collections;
 
 [RequireComponent(typeof(CharacterController))]
 public class Player : MonoBehaviour
@@ -19,6 +20,11 @@ public class Player : MonoBehaviour
     private CharacterController characterController;
     private float verticalVelocity;
     private float cameraPitch;
+
+    [Header("Automatic camera rotation")]
+    [SerializeField] private float autoTurnDuration = 0.8f;
+
+    private bool isAutoTurning = false;
 
     private void Awake()
     {
@@ -44,7 +50,11 @@ public class Player : MonoBehaviour
     {
         if (GameUI.IsPlaying && Cursor.lockState == CursorLockMode.Locked)
         {
-            Look();
+            if (!isAutoTurning)
+            {
+                Look();
+            }
+
             Move();
         }
     }
@@ -64,6 +74,56 @@ public class Player : MonoBehaviour
 
         cameraPitch = Mathf.Clamp(cameraPitch - pitch, minCameraPitch, maxCameraPitch);
         playerCamera.transform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+    }
+
+    public void LookTowardsStalls(Transform target)
+    {
+        if (target == null || playerCamera == null || isAutoTurning)
+        {
+            return;
+        }
+
+        StartCoroutine(AutoTurn(target));
+    }
+
+    private IEnumerator AutoTurn(Transform target)
+    {
+        isAutoTurning = true;
+
+        Vector3 direction = target.position - playerCamera.transform.position;
+
+        Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+        Quaternion startRotation = transform.rotation;
+        Quaternion endRotation = Quaternion.Euler(
+            0f, targetRotation.eulerAngles.y, 0f);
+
+        float startPitch = cameraPitch;
+        float endPitch = Mathf.Clamp(
+            Mathf.DeltaAngle(0f, targetRotation.eulerAngles.x),
+            minCameraPitch, maxCameraPitch);
+
+        float elapsed = 0f;
+
+        while (elapsed < autoTurnDuration && GameUI.IsPlaying)
+        {
+            elapsed += Time.deltaTime;
+
+            float t = Mathf.Clamp01(elapsed / autoTurnDuration);
+            t = Mathf.SmoothStep(0f, 1f, t);
+
+            transform.rotation = Quaternion.Slerp(
+                startRotation, endRotation, t);
+
+            cameraPitch = Mathf.Lerp(startPitch, endPitch, t);
+
+            playerCamera.transform.localRotation =
+                Quaternion.Euler(cameraPitch, 0f, 0f);
+
+            yield return null;
+        }
+
+        isAutoTurning = false;
     }
 
     private void Move()
