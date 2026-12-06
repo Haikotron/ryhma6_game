@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 public class GameUI : MonoBehaviour
 {
-    public const string GameTitle = "Epic Group 6 game";
+    public const string GameTitle = "Stall Run";
 
     private enum GameState { Menu, Playing, Paused, Lost }
 
@@ -555,7 +555,13 @@ public class GameUI : MonoBehaviour
         colors.pressedColor = Color.Lerp(color, Color.black, 0.25f);
         colors.fadeDuration = 0.08f;
         button.colors = colors;
-        button.onClick.AddListener(onClick);
+        // button.onClick.AddListener(onClick);
+        button.onClick.AddListener(() =>{
+        if (AudioManager.Instance != null) {
+            AudioManager.Instance.PlayButtonClick();
+        }
+            onClick?.Invoke();
+        });
 
         TMP_Text text = CreateText(go.transform, label, 38, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
         text.characterSpacing = 4f;
