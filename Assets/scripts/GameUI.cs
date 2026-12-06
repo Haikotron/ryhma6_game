@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 public class GameUI : MonoBehaviour
 {
-    public const string GameTitle = "Epic Group 6 game";
+    public const string GameTitle = "Stall Run";
 
     private enum GameState { Menu, Playing, Paused, Lost }
 
