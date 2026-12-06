@@ -18,6 +18,7 @@ public class ObjectiveManager : MonoBehaviour
     private bool routeActive;
     private bool firstStallVisited;
     private bool colorCyclesStarted;
+    private bool tickingStarted = false;
     private int lives = StartingLives;
     private float currentRouteFlashDuration = InitialRouteFlashDuration;
     private MarketStall[] stalls;
@@ -30,6 +31,7 @@ public class ObjectiveManager : MonoBehaviour
     private const float ColorIntervalMultiplier = 0.9f;
     private const float FastRouteSeconds = 10f;
     private const float SlowRouteSeconds = 60f;
+    private const float TickingStartSeconds = 30f;
     private const int MinimumRoutePoints = 1;
     private const int MaximumRoutePoints = 10;
     private const int StartingLives = 3;
@@ -100,6 +102,7 @@ public class ObjectiveManager : MonoBehaviour
         firstStallVisited = false;
         routeActive = true;
         routeStartTime = Time.time;
+        tickingStarted = false;
 
         if (HasRoofMaterials())
         {
@@ -122,6 +125,8 @@ public class ObjectiveManager : MonoBehaviour
         ShowMessage("Follow the flashing stalls in order.");
         UpdateUI();
         Toast("Get ready! Watch the stalls.", GameUI.InfoColor);
+        if (AudioManager.Instance != null)
+        AudioManager.Instance.PlayRouteStarted();
     }
 
     public void YritaValitaKoju(string stallName)
@@ -136,6 +141,8 @@ public class ObjectiveManager : MonoBehaviour
         if (stallName != currentTarget)
         {
             lives--;
+            if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayWrongStall();
             routeActive = false;
             currentTarget = "";
             destinationTarget = "";
@@ -147,6 +154,8 @@ public class ObjectiveManager : MonoBehaviour
             {
                 ShowMessage("No lives left. Game over.");
                 if (GameUI.Instance != null) GameUI.Instance.ShowGameOver(score);
+                if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayGameOver();
                 return;
             }
 
@@ -159,6 +168,8 @@ public class ObjectiveManager : MonoBehaviour
         if (!firstStallVisited)
         {
             firstStallVisited = true;
+            if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayCorrectStall();
             currentTarget = destinationTarget;
             ShowMessage("First stall reached. Continue to the second stall.");
             UpdateUI();
@@ -171,6 +182,8 @@ public class ObjectiveManager : MonoBehaviour
         int routePoints = Mathf.RoundToInt(
             Mathf.Lerp(MaximumRoutePoints, MinimumRoutePoints, completionProgress));
         score += routePoints;
+        if (AudioManager.Instance != null)
+        AudioManager.Instance.PlayRouteCompleted();
         routeActive = false;
         currentTarget = "";
         destinationTarget = "";
@@ -179,6 +192,22 @@ public class ObjectiveManager : MonoBehaviour
         ShowMessage("Route complete! +" + routePoints + " points. Return to the Home Base.");
         UpdateUI();
         Toast("Route complete!  +" + routePoints + " points", GameUI.GoodColor);
+    }
+
+    private void Update()
+    {
+        if (!routeActive || !GameUI.IsPlaying)
+            return;
+
+        float routeDuration = Time.time - routeStartTime;
+
+        if (routeDuration >= TickingStartSeconds && !tickingStarted) {
+            tickingStarted = true;
+
+            if (AudioManager.Instance != null) {
+                AudioManager.Instance.StartTicking();
+            }
+        }
     }
 
     private void UpdateUI()
